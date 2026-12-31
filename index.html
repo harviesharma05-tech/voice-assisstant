@@ -24,7 +24,7 @@
 <div id="chat"><div class="msg">Namaste! Kuch likho, 🎤 dabakar bolo, ya 📎 se photo/PDF bhejo.</div></div>
 <div id="name"></div>
 <form id="form">
-  <label>📎<input type="file" id="file" accept="image/png,image/jpeg,application/pdf" hidden></label>
+  <label>📎<input type="file" id="file" multiple accept="image/png,image/jpeg,application/pdf" hidden></label>
   <input type="text" id="text" placeholder="Message likho..." autocomplete="off">
   <button type="button" id="mic" title="Voice">🎤</button>
   <button id="send">➤</button>
@@ -50,22 +50,23 @@ function add(message, mine) {
   $("chat").scrollTop = $("chat").scrollHeight;
 }
 
-$("file").onchange = () => { $("name").textContent = $("file").files[0]?.name || ""; };
+$("file").onchange = () => { $("name").textContent = [...$("file").files].map(f => f.name).join(", "); };
 
 $("form").onsubmit = async e => {
   e.preventDefault();
   const text = $("text").value.trim();
-  const file = $("file").files[0];
-  if ((!text && !file) || $("send").disabled) return;
+  const files = [...$("file").files];
+  if ((!text && !files.length) || $("send").disabled) return;
   $("send").disabled = true;
   const speak = speakNext;
   speakNext = false;
   try {
-    if (file && file.size > 4 * 1024 * 1024) throw new Error("File 4 MB se chhoti rakho.");
+    if (files.length > 5) throw new Error("Ek baar mein 5 files tak bhejo.");
+    if (files.reduce((sum, f) => sum + f.size, 0) > 4 * 1024 * 1024) throw new Error("Sab files milkar 4 MB se chhoti rakho.");
     const parts = [{ text: text || "Is file ko samjhao." }];
-    if (file) parts.push({ inlineData: { mimeType: file.type, data: await toBase64(file) } });
+    for (const f of files) parts.push({ inlineData: { mimeType: f.type, data: await toBase64(f) } });
     const question = { role: "user", parts };
-    add((file ? "📎 " + file.name + "\n" : "") + text, true);
+    add(files.map(f => "📎 " + f.name + "\n").join("") + text, true);
     const res = await fetch(API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
