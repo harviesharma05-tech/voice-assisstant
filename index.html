@@ -30,12 +30,11 @@
   <button id="send">➤</button>
 </form>
 
-<script type="module">
-import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.43.0/+esm";
-
+<script src="https://js.puter.com/v2/"></script>
+<script>
 const $ = id => document.getElementById(id);
-let session = null;
-let voice = false;
+const history = [{ role: "system", content: "You are Saathi AI, a helpful assistant. Reply in the user's language, briefly and clearly." }];
+let speakNext = false;
 
 function add(message, mine) {
   const div = document.createElement("div");
@@ -45,59 +44,62 @@ function add(message, mine) {
   $("chat").scrollTop = $("chat").scrollHeight;
 }
 
-async function connect(wantVoice = false) {
-  if (session && (voice || !wantVoice)) return session;
-  if (session) await session.endSession();
-  session = await Conversation.startSession({
-    agentId: "agent_8801mb5gdw5efcyrp5z138tb79db",
-    textOnly: !wantVoice,
-    onMessage: m => {
-      if (m.role === "agent") add(m.message);
-      else if (wantVoice) add(m.message, true);
-    },
-    onDisconnect: () => { session = null; voice = false; $("mic").textContent = "🎤"; }
-  });
-  voice = wantVoice;
-  $("mic").textContent = voice ? "⏹️" : "🎤";
-  return session;
-}
-
-$("mic").onclick = async () => {
-  $("mic").disabled = $("send").disabled = true;
-  try {
-    if (voice) await session.endSession();
-    else await connect(true);
-  } catch (err) {
-    console.error(err);
-    add("Voice shuru nahi hua. Mic permission Allow karke dobara try karo.");
-  }
-  $("mic").disabled = $("send").disabled = false;
-};
-
 $("file").onchange = () => { $("name").textContent = $("file").files[0]?.name || ""; };
 
 $("form").onsubmit = async e => {
   e.preventDefault();
   const text = $("text").value.trim();
   const file = $("file").files[0];
-  if (!text && !file) return;
+  if ((!text && !file) || $("send").disabled) return;
   $("send").disabled = true;
+  const speak = speakNext;
+  speakNext = false;
   try {
-    const chat = await connect();
-    if (file) {
-      const { fileId } = await chat.uploadFile(file);
-      chat.sendMultimodalMessage({ text: text || "Is file ko samjhao.", fileId });
-    } else {
-      chat.sendUserMessage(text);
-    }
+    if (!puter.auth.isSignedIn()) await puter.auth.signIn();
     add((file ? "📎 " + file.name + "\n" : "") + text, true);
+    let content = text;
+    if (file) {
+      const saved = await puter.fs.write(file.name, file, { dedupeName: true });
+      content = [
+        { type: "file", puter_path: saved.path },
+        { type: "text", text: text || "Is file ko samjhao." }
+      ];
+    }
+    const question = { role: "user", content };
+    const res = await puter.ai.chat([...history, question]);
+    const c = res.message.content;
+    const answer = typeof c === "string" ? c : c.map(p => p.text || "").join("");
+    history.push(question, { role: "assistant", content: answer });
+    add(answer);
+    if (speak) {
+      const voice = new SpeechSynthesisUtterance(answer);
+      voice.lang = "hi-IN";
+      speechSynthesis.speak(voice);
+    }
     $("form").reset();
     $("name").textContent = "";
   } catch (err) {
     console.error(err);
-    add("Error: " + (err.message || "message nahi gaya, dobara try karo."));
+    add("Error: " + (err?.error?.message || err?.message || err?.msg || "dobara try karo."));
   }
   $("send").disabled = false;
+};
+
+$("mic").onclick = () => {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) return add("Is browser mein voice nahi chalta. Chrome try karo.");
+  speechSynthesis.cancel();
+  const mic = new Recognition();
+  mic.lang = "hi-IN";
+  mic.onresult = e => {
+    $("text").value = e.results[0][0].transcript;
+    speakNext = true;
+    $("form").requestSubmit();
+  };
+  mic.onerror = () => add("Awaaz sunai nahi di. Mic Allow karke dobara bolo.");
+  mic.onend = () => { $("mic").textContent = "🎤"; };
+  mic.start();
+  $("mic").textContent = "👂";
 };
 </script>
 </body>
