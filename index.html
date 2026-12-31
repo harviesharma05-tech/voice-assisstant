@@ -6,37 +6,83 @@
 <title>Saathi AI</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    min-height: 100vh; display: flex; justify-content: center; align-items: center;
-    padding: 24px 24px 160px; text-align: center; color: #f4f1ff;
-    font-family: system-ui, sans-serif;
-    background: radial-gradient(circle at top, #3b2a78, #100c22 70%);
-  }
-  main { max-width: 560px; }
-  .orb {
-    width: 130px; height: 130px; margin: 0 auto 32px; border-radius: 50%;
-    background: linear-gradient(135deg, #7cf0d0, #7a6bff, #ff7ac6);
-    box-shadow: 0 0 60px #7a6bff; animation: pulse 3s ease-in-out infinite;
-  }
-  @keyframes pulse { 50% { transform: scale(1.08); } }
-  h1 { font-size: 2.2rem; margin-bottom: 12px; }
-  p { color: #c9c2e8; line-height: 1.6; }
-  ul { list-style: none; margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-  li { padding: 10px 16px; border: 1px solid #ffffff30; border-radius: 30px; background: #ffffff12; }
+  body { height: 100dvh; display: flex; flex-direction: column; max-width: 720px; margin: auto;
+    padding: 16px; font-family: system-ui, sans-serif; color: #f4f1ff; background: #100c22; }
+  h1 { text-align: center; font-size: 1.6rem; }
+  #chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px 0; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; line-height: 1.5; background: #261e48; }
+  .me { align-self: flex-end; background: #5b4bd6; }
+  #name { font-size: .85rem; color: #c9c2e8; min-height: 20px; }
+  form { display: flex; gap: 8px; margin-bottom: 90px; }
+  input[type=text] { flex: 1; min-width: 0; padding: 12px; border-radius: 24px; border: 1px solid #ffffff30; background: #1b1535; color: inherit; font-size: 1rem; }
+  label, button { padding: 12px 16px; border: 0; border-radius: 24px; background: #5b4bd6; color: #fff; cursor: pointer; font-size: 1rem; }
+  button:disabled { opacity: .5; }
 </style>
 </head>
 <body>
-<main>
-  <div class="orb"></div>
-  <h1>Saathi AI ✨</h1>
-  <p>Aapka AI saathi. Bolkar ya likhkar kuch bhi poochho, photo ya PDF bhi bhej sakte ho.</p>
-  <ul>
-    <li>📷 Is photo mein kya hai?</li>
-    <li>📄 Is PDF ka summary do</li>
-    <li>✍️ Ek email likh do</li>
-  </ul>
-</main>
-<elevenlabs-convai variant="expanded" agent-id="agent_8801mb5gdw5efcyrp5z138tb79db"></elevenlabs-convai>
+<h1>Saathi AI ✨</h1>
+<div id="chat"><div class="msg">Namaste! Kuch likho, ya 📎 se seedha photo/PDF bhejo.</div></div>
+<div id="name"></div>
+<form id="form">
+  <label>📎<input type="file" id="file" accept="image/png,image/jpeg,application/pdf" hidden></label>
+  <input type="text" id="text" placeholder="Message likho..." autocomplete="off">
+  <button id="send">Send</button>
+</form>
+
+<!-- Voice baat ke liye -->
+<elevenlabs-convai agent-id="agent_8801mb5gdw5efcyrp5z138tb79db"></elevenlabs-convai>
 <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async></script>
+
+<script type="module">
+import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.43.0/+esm";
+
+const $ = id => document.getElementById(id);
+let session = null;
+
+function add(message, mine) {
+  const div = document.createElement("div");
+  div.className = mine ? "msg me" : "msg";
+  div.textContent = message;
+  $("chat").append(div);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+async function connect() {
+  if (session) return session;
+  session = await Conversation.startSession({
+    agentId: "agent_8801mb5gdw5efcyrp5z138tb79db",
+    textOnly: true,
+    onMessage: m => { if (m.role === "agent") add(m.message); },
+    onDisconnect: () => { session = null; }
+  });
+  return session;
+}
+
+$("file").onchange = () => { $("name").textContent = $("file").files[0]?.name || ""; };
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  const file = $("file").files[0];
+  if (!text && !file) return;
+  $("send").disabled = true;
+  try {
+    const chat = await connect();
+    if (file) {
+      const { fileId } = await chat.uploadFile(file);
+      chat.sendMultimodalMessage({ text: text || "Is file ko samjhao.", fileId });
+    } else {
+      chat.sendUserMessage(text);
+    }
+    add((file ? "📎 " + file.name + "\n" : "") + text, true);
+    $("form").reset();
+    $("name").textContent = "";
+  } catch (err) {
+    console.error(err);
+    add("Error: " + (err.message || "message nahi gaya, dobara try karo."));
+  }
+  $("send").disabled = false;
+};
+</script>
 </body>
 </html>
