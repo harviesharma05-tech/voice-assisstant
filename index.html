@@ -13,31 +13,29 @@
   .msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; line-height: 1.5; background: #261e48; }
   .me { align-self: flex-end; background: #5b4bd6; }
   #name { font-size: .85rem; color: #c9c2e8; min-height: 20px; }
-  form { display: flex; gap: 8px; margin-bottom: 90px; }
+  form { display: flex; gap: 8px; padding-bottom: env(safe-area-inset-bottom); }
   input[type=text] { flex: 1; min-width: 0; padding: 12px; border-radius: 24px; border: 1px solid #ffffff30; background: #1b1535; color: inherit; font-size: 1rem; }
-  label, button { padding: 12px 16px; border: 0; border-radius: 24px; background: #5b4bd6; color: #fff; cursor: pointer; font-size: 1rem; }
+  label, button { padding: 12px; border: 0; border-radius: 24px; background: #5b4bd6; color: #fff; cursor: pointer; font-size: 1rem; }
   button:disabled { opacity: .5; }
 </style>
 </head>
 <body>
 <h1>Saathi AI ✨</h1>
-<div id="chat"><div class="msg">Namaste! Kuch likho, ya 📎 se seedha photo/PDF bhejo.</div></div>
+<div id="chat"><div class="msg">Namaste! Kuch likho, 🎤 dabakar bolo, ya 📎 se photo/PDF bhejo.</div></div>
 <div id="name"></div>
 <form id="form">
   <label>📎<input type="file" id="file" accept="image/png,image/jpeg,application/pdf" hidden></label>
   <input type="text" id="text" placeholder="Message likho..." autocomplete="off">
-  <button id="send">Send</button>
+  <button type="button" id="mic" title="Voice">🎤</button>
+  <button id="send">➤</button>
 </form>
-
-<!-- Voice baat ke liye -->
-<elevenlabs-convai agent-id="agent_8801mb5gdw5efcyrp5z138tb79db"></elevenlabs-convai>
-<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async></script>
 
 <script type="module">
 import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.43.0/+esm";
 
 const $ = id => document.getElementById(id);
 let session = null;
+let voice = false;
 
 function add(message, mine) {
   const div = document.createElement("div");
@@ -47,16 +45,34 @@ function add(message, mine) {
   $("chat").scrollTop = $("chat").scrollHeight;
 }
 
-async function connect() {
-  if (session) return session;
+async function connect(wantVoice = false) {
+  if (session && (voice || !wantVoice)) return session;
+  if (session) await session.endSession();
   session = await Conversation.startSession({
     agentId: "agent_8801mb5gdw5efcyrp5z138tb79db",
-    textOnly: true,
-    onMessage: m => { if (m.role === "agent") add(m.message); },
-    onDisconnect: () => { session = null; }
+    textOnly: !wantVoice,
+    onMessage: m => {
+      if (m.role === "agent") add(m.message);
+      else if (wantVoice) add(m.message, true);
+    },
+    onDisconnect: () => { session = null; voice = false; $("mic").textContent = "🎤"; }
   });
+  voice = wantVoice;
+  $("mic").textContent = voice ? "⏹️" : "🎤";
   return session;
 }
+
+$("mic").onclick = async () => {
+  $("mic").disabled = $("send").disabled = true;
+  try {
+    if (voice) await session.endSession();
+    else await connect(true);
+  } catch (err) {
+    console.error(err);
+    add("Voice shuru nahi hua. Mic permission Allow karke dobara try karo.");
+  }
+  $("mic").disabled = $("send").disabled = false;
+};
 
 $("file").onchange = () => { $("name").textContent = $("file").files[0]?.name || ""; };
 
