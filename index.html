@@ -30,10 +30,16 @@
   <button id="send">➤</button>
 </form>
 
-<script src="https://js.puter.com/v2/"></script>
 <script>
 const $ = id => document.getElementById(id);
-const history = [{ role: "system", content: "You are Saathi AI, a helpful assistant. Reply in the user's language, briefly and clearly." }];
+const API = "https://saathi-apii.harviesharma05.workers.dev/";
+let history = [];
+const toBase64 = file => new Promise((ok, fail) => {
+  const reader = new FileReader();
+  reader.onload = () => ok(reader.result.split(",")[1]);
+  reader.onerror = fail;
+  reader.readAsDataURL(file);
+});
 let speakNext = false;
 
 function add(message, mine) {
@@ -55,21 +61,21 @@ $("form").onsubmit = async e => {
   const speak = speakNext;
   speakNext = false;
   try {
-    if (!puter.auth.isSignedIn()) await puter.auth.signIn();
+    if (file && file.size > 4 * 1024 * 1024) throw new Error("File 4 MB se chhoti rakho.");
+    const parts = [{ text: text || "Is file ko samjhao." }];
+    if (file) parts.push({ inlineData: { mimeType: file.type, data: await toBase64(file) } });
+    const question = { role: "user", parts };
     add((file ? "📎 " + file.name + "\n" : "") + text, true);
-    let content = text;
-    if (file) {
-      const saved = await puter.fs.write(file.name, file, { dedupeName: true });
-      content = [
-        { type: "file", puter_path: saved.path },
-        { type: "text", text: text || "Is file ko samjhao." }
-      ];
-    }
-    const question = { role: "user", content };
-    const res = await puter.ai.chat([...history, question]);
-    const c = res.message.content;
-    const answer = typeof c === "string" ? c : c.map(p => p.text || "").join("");
-    history.push(question, { role: "assistant", content: answer });
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [...history, question] })
+    });
+    const data = await res.json();
+    if (res.status === 429) throw new Error("Free limit khatam. Thodi der ya kal try karo.");
+    if (!res.ok) throw new Error(data.error);
+    const answer = data.answer;
+    history = [...history, question, { role: "model", parts: [{ text: answer }] }].slice(-6);
     add(answer);
     if (speak) {
       const voice = new SpeechSynthesisUtterance(answer);
@@ -80,7 +86,7 @@ $("form").onsubmit = async e => {
     $("name").textContent = "";
   } catch (err) {
     console.error(err);
-    add("Error: " + (err?.error?.message || err?.message || err?.msg || "dobara try karo."));
+    add("Error: " + (err.message || "dobara try karo."));
   }
   $("send").disabled = false;
 };
