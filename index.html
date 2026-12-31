@@ -1,13 +1,42 @@
 <!DOCTYPE html>
-<html>
+<html lang="hi-Latn">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My Voice Assistant</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saathi AI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    padding: 24px 24px 160px; text-align: center; color: #f4f1ff;
+    font-family: system-ui, sans-serif;
+    background: radial-gradient(circle at top, #3b2a78, #100c22 70%);
+  }
+  main { max-width: 560px; }
+  .orb {
+    width: 130px; height: 130px; margin: 0 auto 32px; border-radius: 50%;
+    background: linear-gradient(135deg, #7cf0d0, #7a6bff, #ff7ac6);
+    box-shadow: 0 0 60px #7a6bff; animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { transform: scale(1.08); } }
+  h1 { font-size: 2.2rem; margin-bottom: 12px; }
+  p { color: #c9c2e8; line-height: 1.6; }
+  ul { list-style: none; margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  li { padding: 10px 16px; border: 1px solid #ffffff30; border-radius: 30px; background: #ffffff12; }
+</style>
 </head>
 <body>
-  <h1>My Voice Assistant</h1>
-  <elevenlabs-convai agent-id="agent_8801mb5gdw5efcyrp5z138tb79db"></elevenlabs-convai>
-  <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async></script>
+<main>
+  <div class="orb"></div>
+  <h1>Saathi AI ✨</h1>
+  <p>Aapka AI saathi. Bolkar ya likhkar kuch bhi poochho, photo ya PDF bhi bhej sakte ho.</p>
+  <ul>
+    <li>📷 Is photo mein kya hai?</li>
+    <li>📄 Is PDF ka summary do</li>
+    <li>✍️ Ek email likh do</li>
+  </ul>
+</main>
+<elevenlabs-convai variant="expanded" agent-id="agent_8801mb5gdw5efcyrp5z138tb79db"></elevenlabs-convai>
+<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async></script>
 </body>
 </html>
